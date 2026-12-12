@@ -1,0 +1,6 @@
+{
+  "name": "CodeNova",
+  "description": "One Workspace. Every Language. Unlimited Possibilities. Multi-language online compiler, cloud IDE, web playground, and AI coding assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

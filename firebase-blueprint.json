@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and IDE preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "editorTheme": { "type": "string", "enum": ["codenova-dark", "vs-dark", "light", "hc-black"] },
+        "fontSize": { "type": "number" },
+        "tabSize": { "type": "number" },
+        "wordWrap": { "type": "boolean" },
+        "minimap": { "type": "boolean" },
+        "recentLanguages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "theme", "editorTheme", "fontSize", "tabSize", "wordWrap", "minimap", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Multi-file programming project with visibility, test cases, and metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "languageId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "versionId": { "type": "number" },
+        "folder": { "type": "string", "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["private", "public", "unlisted"] },
+        "shareToken": { "type": "string", "maxLength": 64 },
+        "allowFork": { "type": "boolean" },
+        "isFavorite": { "type": "boolean" },
+        "isWebProject": { "type": "boolean" },
+        "files": { "type": "array" },
+        "testCases": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "name", "description", "languageId", "folder", "visibility", "allowFork", "isFavorite", "isWebProject", "files", "testCases", "createdAt", "updatedAt"]
+    },
+    "ExecutionRecord": {
+      "title": "ExecutionRecord",
+      "description": "Historical record of a real code execution run.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "languageId": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "languageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "success": { "type": "boolean" },
+        "timeMs": { "type": "number" },
+        "memoryKb": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 300 },
+        "codeSnapshot": { "type": "string", "maxLength": 50000 },
+        "stdin": { "type": "string", "maxLength": 5000 },
+        "stdout": { "type": "string", "maxLength": 20000 },
+        "stderr": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "projectName", "languageId", "languageName", "status", "success", "timeMs", "memoryKb", "summary", "codeSnapshot", "stdin", "stdout", "stderr", "createdAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Per-user completion status for a learning mode tutorial or exercise.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "completed": { "type": "boolean" },
+        "savedCode": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "lessonId", "completed", "savedCode", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Administrator-managed platform language overrides and quota settings.",
+      "type": "object",
+      "properties": {
+        "disabledLanguages": { "type": "array" },
+        "maxExecutionsPerMinute": { "type": "number" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["disabledLanguages", "maxExecutionsPerMinute", "maintenanceMessage", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles and IDE settings."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role grants checked by security rules."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Multi-file projects owned by users with private, unlisted, or public visibility."
+    },
+    "/executions/{executionId}": {
+      "schema": { "$ref": "#/entities/ExecutionRecord" },
+      "description": "User execution history entries."
+    },
+    "/learningProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "User tutorial completion records."
+    },
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Admin-managed platform configuration."
+    }
+  }
+}

@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Core Security Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'arham.aiacademy@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'theme', 'editorTheme',
+          'fontSize', 'tabSize', 'wordWrap', 'minimap', 'recentLanguages',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role', 'theme', 'editorTheme',
+          'fontSize', 'tabSize', 'wordWrap', 'minimap', 'recentLanguages',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.role in ['user', 'admin']
+        && data.theme in ['dark', 'light']
+        && data.editorTheme in ['codenova-dark', 'vs-dark', 'light', 'hc-black']
+        && data.fontSize is number && data.fontSize >= 10 && data.fontSize <= 28
+        && data.tabSize is number && data.tabSize >= 2 && data.tabSize <= 8
+        && data.wordWrap is bool
+        && data.minimap is bool
+        && data.recentLanguages is list && data.recentLanguages.size() <= 15
+        && (data.recentLanguages.size() == 0 || (data.recentLanguages[0] is string && data.recentLanguages[0].size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerName', 'name', 'description', 'languageId', 'versionId',
+          'folder', 'visibility', 'shareToken', 'allowFork', 'isFavorite',
+          'isWebProject', 'files', 'testCases', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ownerName', 'name', 'description', 'languageId', 'versionId',
+          'folder', 'visibility', 'shareToken', 'allowFork', 'isFavorite',
+          'isWebProject', 'files', 'testCases', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.languageId is string && data.languageId.size() >= 1 && data.languageId.size() <= 40
+        && data.versionId is number && data.versionId >= 0 && data.versionId <= 10000
+        && data.folder is string && data.folder.size() <= 80
+        && data.visibility in ['private', 'public', 'unlisted']
+        && data.shareToken is string && data.shareToken.size() <= 64
+        && data.allowFork is bool
+        && data.isFavorite is bool
+        && data.isWebProject is bool
+        && data.files is list && data.files.size() >= 1 && data.files.size() <= 30
+        && data.files[0] is map
+        && data.testCases is list && data.testCases.size() <= 20
+        && (data.testCases.size() == 0 || data.testCases[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExecutionRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'projectId', 'projectName', 'languageId', 'languageName',
+          'status', 'success', 'timeMs', 'memoryKb', 'summary',
+          'codeSnapshot', 'stdin', 'stdout', 'stderr', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'projectId', 'projectName', 'languageId', 'languageName',
+          'status', 'success', 'timeMs', 'memoryKb', 'summary',
+          'codeSnapshot', 'stdin', 'stdout', 'stderr', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.projectId is string && data.projectId.size() <= 128
+        && data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120
+        && data.languageId is string && data.languageId.size() >= 1 && data.languageId.size() <= 40
+        && data.languageName is string && data.languageName.size() >= 1 && data.languageName.size() <= 80
+        && data.status is string && data.status.size() >= 1 && data.status.size() <= 60
+        && data.success is bool
+        && data.timeMs is number && data.timeMs >= 0 && data.timeMs <= 120000
+        && data.memoryKb is number && data.memoryKb >= 0 && data.memoryKb <= 4194304
+        && data.summary is string && data.summary.size() <= 300
+        && data.codeSnapshot is string && data.codeSnapshot.size() <= 50000
+        && data.stdin is string && data.stdin.size() <= 5000
+        && data.stdout is string && data.stdout.size() <= 20000
+        && data.stderr is string && data.stderr.size() <= 20000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLearningProgress(data) {
+      return data.keys().hasAll([
+          'ownerId', 'lessonId', 'completed', 'savedCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'lessonId', 'completed', 'savedCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.lessonId)
+        && data.completed is bool
+        && data.savedCode is string && data.savedCode.size() <= 20000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'disabledLanguages', 'maxExecutionsPerMinute', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'disabledLanguages', 'maxExecutionsPerMinute', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ])
+        && data.disabledLanguages is list && data.disabledLanguages.size() <= 100
+        && (data.disabledLanguages.size() == 0 || (data.disabledLanguages[0] is string && data.disabledLanguages[0].size() <= 40))
+        && data.maxExecutionsPerMinute is number && data.maxExecutionsPerMinute >= 1 && data.maxExecutionsPerMinute <= 600
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+
+    // Users (PII strictly isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || isAdmin());
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'theme', 'editorTheme',
+              'fontSize', 'tabSize', 'wordWrap', 'minimap',
+              'recentLanguages', 'updatedAt'
+            ]))
+          || isAdmin()
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin Grants
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Multi-file Coding Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (
+        existing().visibility == 'public'
+        || existing().visibility == 'unlisted'
+        || (isSignedIn() && existing().ownerId == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow list: if (
+        resource.data.visibility == 'public'
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid)
+        || isAdmin()
+      );
+
+      allow create: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && (
+              // Action: Edit project code, files, language, metadata, or test cases
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'description', 'languageId', 'versionId', 'folder',
+                'isWebProject', 'files', 'testCases', 'updatedAt'
+              ])
+              ||
+              // Action: Toggle favorite status
+              incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+              ||
+              // Action: Update sharing and visibility settings
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'visibility', 'shareToken', 'allowFork', 'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(projectId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Execution History
+    match /executions/{executionId} {
+      allow get: if isValidId(executionId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(executionId)
+        && isValidExecutionRecord(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(executionId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Learning Progress
+    match /learningProgress/{progressId} {
+      allow get: if isValidId(progressId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(progressId)
+        && isValidLearningProgress(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(progressId)
+        && isValidLearningProgress(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().lessonId == existing().lessonId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'savedCode', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(progressId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Platform Settings (Admin-managed)
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'global' || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'disabledLanguages', 'maxExecutionsPerMinute', 'maintenanceMessage', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}
