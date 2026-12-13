@@ -35,10 +35,23 @@ export function SpecialCodeScreen({
         body: JSON.stringify({ code: trimmed }),
       });
 
-      const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => null);
 
-      if (!response.ok || !data.verified || !data.token || !data.dedication) {
-        setErrorMessage(data.error || "That isn't the right code. Please try again.");
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 429) {
+          setErrorMessage(data?.error || "That isn't the right code. Please try again.");
+        } else {
+          setErrorMessage(
+            data?.error ||
+              'Access verification API is currently unavailable. Please verify your server deployment.'
+          );
+        }
+        setShakeKey((k) => k + 1);
+        return;
+      }
+
+      if (!data?.verified || !data?.token || !data?.dedication) {
+        setErrorMessage("That isn't the right code. Please try again.");
         setShakeKey((k) => k + 1);
         return;
       }

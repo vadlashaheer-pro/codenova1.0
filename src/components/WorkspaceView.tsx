@@ -356,9 +356,9 @@ export function WorkspaceView({
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || `Execution failed with HTTP ${response.status}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
+        throw new Error(data?.error || `Execution failed with HTTP ${response.status}`);
       }
 
       const result = data as ExecutionResult;
@@ -447,9 +447,9 @@ export function WorkspaceView({
           testCases: draft.testCases,
         }),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Batch test run failed.');
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) {
+        throw new Error(data?.error || `Batch test run failed (HTTP ${response.status}).`);
       }
       setTestResults(data.results || []);
       notify(
